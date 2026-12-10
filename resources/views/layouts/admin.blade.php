@@ -134,7 +134,7 @@
         <footer class="bg-white border-top py-3 px-3 px-lg-4 small text-muted">
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
                 <span>&copy; {{ date('Y') }} <strong>JagoBahasa</strong> — Panel Administrator</span>
-                <span>YLIC YO-FEST 2026</span>
+                <span>Departemen of English Education</span>
             </div>
         </footer>
     </div>
