@@ -69,12 +69,11 @@ return [
             'url' => env('R2_URL'),
             'endpoint' => env('R2_ENDPOINT'),
             'use_path_style_endpoint' => true,
-            'throw' => false,
+            'throw' => true,
             'report' => false,
             'http' => [
-            'verify' => file_exists('/etc/pki/tls/certs/ca-bundle.crt')
-                ? '/etc/pki/tls/certs/ca-bundle.crt'
-                : true,
+                'verify' => '/etc/pki/tls/certs/ca-bundle.crt',
+            ],
         ],
 
     ],
