@@ -259,7 +259,7 @@
         <!-- FOOTER RINGKAS PORTAL MURID -->
         <footer class="bg-white border-top py-3 px-3 px-lg-4 small text-muted">
             <div class="d-flex flex-column flex-sm-row justify-content-between align-items-center gap-2">
-                <span>&copy; {{ date('Y') }} <strong>JagoBahasa</strong> — {{ __('messages.student_footer_label') }}</span>
+                <span>&copy; {{ date('Y') }} <strong>JagoBahasa</strong> — {{ __('messages.student_footer_label') }} <strong>{{ __('messages.footer_version') }}</strong></span>
                 <a href="#" class="text-muted text-decoration-none"><i class="bi bi-question-circle me-1"></i>{{ __('messages.help_center') }}</a>
             </div>
         </footer>
