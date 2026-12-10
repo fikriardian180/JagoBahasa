@@ -26,10 +26,21 @@ class LessonController extends Controller
         $mediaPath = $validated['media_url'] ?? null;
 
         if ($request->hasFile('media_file')) {
+        try {
             $disk = config('filesystems.default') === 'r2' ? 'r2' : 'public';
             $path = $request->file('media_file')->store('lessons', $disk);
+            if (!$path) {
+                return back()->withInput()->withErrors([
+                    'media_file' => 'Gagal menyimpan file ke disk: ' . $disk,
+                ]);
+            }
             $mediaPath = Storage::disk($disk)->url($path);
+        } catch (\Throwable $e) {
+            return back()->withInput()->withErrors([
+                'media_file' => 'Error Upload R2: ' . $e->getMessage(),
+            ]);
         }
+    }
 
         $nextOrder = $validated['order_number'] ?? ($course->lessons()->max('order_number') + 1);
 

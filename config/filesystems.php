@@ -71,6 +71,10 @@ return [
             'use_path_style_endpoint' => true,
             'throw' => false,
             'report' => false,
+            'http' => [
+            'verify' => file_exists('/etc/pki/tls/certs/ca-bundle.crt')
+                ? '/etc/pki/tls/certs/ca-bundle.crt'
+                : true,
         ],
 
     ],
