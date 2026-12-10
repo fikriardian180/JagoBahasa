@@ -26,8 +26,9 @@ class LessonController extends Controller
         $mediaPath = $validated['media_url'] ?? null;
 
         if ($request->hasFile('media_file')) {
-            $path = $request->file('media_file')->store('lessons', 'public');
-            $mediaPath = Storage::url($path); // Menghasilkan /storage/lessons/namafile.ext
+            $disk = config('filesystems.default') === 'r2' ? 'r2' : 'public';
+            $path = $request->file('media_file')->store('lessons', $disk);
+            $mediaPath = Storage::disk($disk)->url($path);
         }
 
         $nextOrder = $validated['order_number'] ?? ($course->lessons()->max('order_number') + 1);
@@ -46,8 +47,15 @@ class LessonController extends Controller
     {
         abort_if($course->teacher_id !== Auth::id() || $lesson->course_id !== $course->id, 403);
 
-        if ($lesson->media_url && str_starts_with($lesson->media_url, '/storage/')) {
-            Storage::disk('public')->delete(str_replace('/storage/', '', $lesson->media_url));
+        if ($lesson->media_url) {
+            if (str_starts_with($lesson->media_url, '/storage/')) {
+                Storage::disk('public')->delete(str_replace('/storage/', '', $lesson->media_url));
+            } elseif (str_contains($lesson->media_url, '.r2.dev/')) {
+                $r2Path = ltrim((string) parse_url($lesson->media_url, PHP_URL_PATH), '/');
+                if ($r2Path !== '') {
+                    Storage::disk('r2')->delete($r2Path);
+                }
+            }
         }
 
         $lesson->delete();

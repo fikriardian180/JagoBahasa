@@ -73,6 +73,12 @@
                 <h6 class="fw-bold mb-3">Kurikulum &amp; Bab Materi ({{ $course->lessons->count() }})</h6>
 
                 @forelse ($course->lessons as $lesson)
+                    @php
+                        $isUploadedFile = $lesson->media_url && (
+                            str_starts_with($lesson->media_url, '/storage/') ||
+                            str_contains($lesson->media_url, '.r2.dev/')
+                        );
+                    @endphp
                     <div class="p-3 border rounded-3 mb-3">
                         <div class="d-flex justify-content-between align-items-start gap-2">
                             <div>
@@ -81,8 +87,8 @@
                                 <p class="text-muted small mb-1">{{ Str::limit($lesson->content, 160) }}</p>
                                 @if ($lesson->media_url)
                                     <a href="{{ $lesson->media_url }}" target="_blank" class="small text-brand fw-semibold text-decoration-none">
-                                        <i class="bi {{ str_starts_with($lesson->media_url, '/storage/') ? 'bi-file-earmark-arrow-down-fill' : 'bi-link-45deg' }}"></i>
-                                        {{ str_starts_with($lesson->media_url, '/storage/') ? 'Lihat / Unduh File Materi' : 'Buka Tautan Media' }}
+                                        <i class="bi {{ $isUploadedFile ? 'bi-file-earmark-arrow-down-fill' : 'bi-link-45deg' }}"></i>
+                                        {{ $isUploadedFile ? 'Lihat / Unduh File Materi' : 'Buka Tautan Media' }}
                                     </a>
                                 @endif
                             </div>

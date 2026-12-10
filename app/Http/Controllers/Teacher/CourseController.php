@@ -73,10 +73,17 @@ class CourseController extends Controller
     {
         abort_if($course->teacher_id !== Auth::id(), 403);
 
-        // Bersihkan file materi lokal milik bab-bab di kelas ini sebelum menghapus kelas
+        // Bersihkan file materi (lokal maupun Cloudflare R2) milik bab-bab di kelas ini sebelum menghapus kelas
         foreach ($course->lessons as $lesson) {
-            if ($lesson->media_url && str_starts_with($lesson->media_url, '/storage/')) {
-                Storage::disk('public')->delete(str_replace('/storage/', '', $lesson->media_url));
+            if ($lesson->media_url) {
+                if (str_starts_with($lesson->media_url, '/storage/')) {
+                    Storage::disk('public')->delete(str_replace('/storage/', '', $lesson->media_url));
+                } elseif (str_contains($lesson->media_url, '.r2.dev/')) {
+                    $r2Path = ltrim((string) parse_url($lesson->media_url, PHP_URL_PATH), '/');
+                    if ($r2Path !== '') {
+                        Storage::disk('r2')->delete($r2Path);
+                    }
+                }
             }
         }
 
