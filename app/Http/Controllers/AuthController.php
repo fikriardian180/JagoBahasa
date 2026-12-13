@@ -38,11 +38,10 @@ class AuthController extends Controller
             ])->onlyInput('email');
         }
 
-        // 3. Ambil semua akun dengan email tersebut menggunakan Eloquent ORM (PDO Prepared Statement - aman dari SQL Injection)
+        // 3. Ambil semua akun dengan email tersebut menggunakan Eloquent ORM (PDO Prepared Statement)
         $users = User::where('email', $normalizedEmail)->get();
 
-        // 4. Tentukan durasi blokir berdasarkan peran tertinggi pada email tersebut:
-        //    Admin = 5 menit (300 detik), Guru = 2 menit (120 detik), Murid = 1 menit (60 detik)
+        // 4. Durasi blokir bertingkat: Admin = 5 menit, Guru = 2 menit, Murid = 1 menit
         $decaySeconds = 60;
         if ($users->contains('role', 'admin')) {
             $decaySeconds = 300;
@@ -71,7 +70,6 @@ class AuthController extends Controller
         // 6. Login berhasil -> bersihkan penghitung percobaan gagal
         RateLimiter::clear($throttleKey);
 
-        // Jika hanya 1 peran yang cocok -> langsung login otomatis
         if ($matchedUsers->count() === 1) {
             $user = $matchedUsers->first();
             Auth::login($user, $request->boolean('remember'));
@@ -80,10 +78,11 @@ class AuthController extends Controller
             return $this->redirectByRole($user->role);
         }
 
-        // Jika email & password kembar di 2 peran (Murid & Guru) -> simpan sementara di session untuk dipilih
+        // Simpan sementara di session dengan batas waktu 5 menit
         $request->session()->put('pending_role_selection', [
             'user_ids' => $matchedUsers->pluck('id')->all(),
             'remember' => $request->boolean('remember'),
+            'expires_at' => now()->addMinutes(5)->timestamp,
         ]);
 
         return view('auth.select-role', ['accounts' => $matchedUsers]);
@@ -96,8 +95,15 @@ class AuthController extends Controller
             'user_id' => ['required', 'integer', 'min:1'],
         ]);
 
-        if (! $pending || ! in_array((int) $validated['user_id'], $pending['user_ids'], true)) {
-            return redirect()->route('login');
+        if (
+            ! $pending ||
+            ($pending['expires_at'] ?? 0) < now()->timestamp ||
+            ! in_array((int) $validated['user_id'], $pending['user_ids'], true)
+        ) {
+            $request->session()->forget('pending_role_selection');
+            return redirect()->route('login')->withErrors([
+                'email' => 'Sesi pemilihan peran telah kedaluwarsa. Silakan login kembali.',
+            ]);
         }
 
         $user = User::findOrFail((int) $validated['user_id']);
@@ -140,7 +146,7 @@ class AuthController extends Controller
                 'max:255',
                 Rule::unique('users')->where(fn ($query) => $query->where('role', $request->role)),
             ],
-            'password' => ['required', 'string', 'min:6', 'confirmed'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
         ], [
             'email.unique' => 'Email ini sudah terdaftar sebagai ' . ($request->role === 'teacher' ? 'Guru (Pengajar)' : 'Murid') . '.',
         ]);

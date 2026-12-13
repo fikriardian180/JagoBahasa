@@ -31,7 +31,9 @@ class CourseController extends Controller
 
     public function join(Request $request)
     {
-        $request->validate(['class_code' => 'required|string']);
+        $request->validate([
+            'class_code' => ['required', 'string', 'max:20'],
+        ]);
 
         $course = Course::where('class_code', strtoupper(trim($request->class_code)))->first();
 
@@ -40,7 +42,7 @@ class CourseController extends Controller
         }
 
         $user = Auth::user();
-        if ($user->enrolledCourses()->where('course_id', $course->id)->exists()) {
+        if ($user->enrolledCourses()->where('courses.id', $course->id)->exists()) {
             return back()->with('error', 'Anda sudah tergabung di kelas ' . $course->title . '.');
         }
 
@@ -53,6 +55,10 @@ class CourseController extends Controller
     public function show(Course $course)
     {
         $user = Auth::user();
+
+        // Tutup celah IDOR: Pastikan mahasiswa terdaftar di kelas ini
+        abort_unless($user->enrolledCourses()->where('courses.id', $course->id)->exists(), 403);
+
         $completedIds = $user->completedLessons()->pluck('lessons.id')->toArray();
 
         $course->load(['teacher', 'lessons']);
@@ -65,7 +71,15 @@ class CourseController extends Controller
 
     public function completeLesson(Lesson $lesson)
     {
-        Auth::user()->completedLessons()->syncWithoutDetaching([$lesson->id]);
+        $user = Auth::user();
+
+        // Tutup celah IDOR: Pastikan modul merupakan bagian dari kelas yang diikuti mahasiswa
+        abort_unless(
+            $user->enrolledCourses()->whereHas('lessons', fn($q) => $q->where('id', $lesson->id))->exists(),
+            403
+        );
+
+        $user->completedLessons()->syncWithoutDetaching([$lesson->id]);
 
         return back()->with('success', 'Modul "' . $lesson->title . '" ditandai selesai!');
     }

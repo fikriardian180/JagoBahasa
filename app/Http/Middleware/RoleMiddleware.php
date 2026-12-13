@@ -10,7 +10,16 @@ class RoleMiddleware
 {
     public function handle(Request $request, Closure $next, string ...$roles): Response
     {
-        if (! $request->user() || ! in_array($request->user()->role, $roles)) {
+        $user = $request->user();
+
+        if (! $user) {
+            abort(403, 'Anda tidak memiliki hak akses ke halaman ini.');
+        }
+
+        $userRole = strtolower(trim((string) $user->role));
+        $allowedRoles = array_map(fn (string $role) => strtolower(trim($role)), $roles);
+
+        if (! in_array($userRole, $allowedRoles, true)) {
             abort(403, 'Anda tidak memiliki hak akses ke halaman ini.');
         }
 

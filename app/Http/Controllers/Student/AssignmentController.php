@@ -44,6 +44,9 @@ class AssignmentController extends Controller
     {
         $user = Auth::user();
 
+        // Tutup celah IDOR: Pastikan murid benar-benar terdaftar di kursus pemilik tugas/kuis
+        abort_unless($user->enrolledCourses()->where('courses.id', $assignment->course_id)->exists(), 403);
+
         // Cegah pengiriman ulang jika sudah dikumpulkan
         $existing = AssignmentSubmission::where('assignment_id', $assignment->id)
             ->where('user_id', $user->id)
@@ -55,12 +58,17 @@ class AssignmentController extends Controller
 
         // Jika bertipe KUIS (Hitung Nilai Otomatis)
         if ($assignment->type === 'quiz') {
+            $validated = $request->validate([
+                'answers' => ['nullable', 'array'],
+                'answers.*' => ['nullable', 'string', 'max:10'],
+            ]);
+
             $questions = $assignment->questions;
-            $answers = $request->input('answers', []);
+            $answers = $validated['answers'] ?? [];
             $correctCount = 0;
 
             foreach ($questions as $q) {
-                if (isset($answers[$q->id]) && strtolower($answers[$q->id]) === strtolower($q->correct_option)) {
+                if (isset($answers[$q->id]) && strtolower((string) $answers[$q->id]) === strtolower((string) $q->correct_option)) {
                     $correctCount++;
                 }
             }
@@ -81,16 +89,16 @@ class AssignmentController extends Controller
         }
 
         // Jika bertipe TUGAS PRAKTIK (Writing / Speaking Audio Link)
-        $request->validate([
-            'answer_text' => 'required|string|min:5',
-            'attachment_url' => 'nullable|url',
+        $validated = $request->validate([
+            'answer_text' => ['required', 'string', 'min:5', 'max:10000'],
+            'attachment_url' => ['nullable', 'url:http,https', 'max:500'],
         ]);
 
         AssignmentSubmission::create([
             'assignment_id' => $assignment->id,
             'user_id' => $user->id,
-            'answer_text' => $request->answer_text,
-            'attachment_url' => $request->attachment_url,
+            'answer_text' => $validated['answer_text'],
+            'attachment_url' => $validated['attachment_url'] ?? null,
             'submitted_at' => now(),
         ]);
 
