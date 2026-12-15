@@ -16,8 +16,11 @@ class CourseController extends Controller
         $completedIds = $user->completedLessons()->pluck('lessons.id')->toArray();
 
         $courses = $user->enrolledCourses()
-            ->with(['teacher', 'lessons'])
-            ->withCount('lessons')
+            ->with([
+                'teacher',
+                'lessons' => fn ($q) => $q->active(),
+            ])
+            ->withCount(['lessons' => fn ($q) => $q->active()])
             ->get()
             ->map(function ($course) use ($completedIds) {
                 $course->completed_lessons_count = $course->lessons
@@ -37,7 +40,7 @@ class CourseController extends Controller
 
         $course = Course::where('class_code', strtoupper(trim($request->class_code)))->first();
 
-        if (!$course) {
+        if (! $course) {
             return back()->with('error', 'Kode kelas tidak ditemukan. Periksa kembali kode dari pengajar Anda.');
         }
 
@@ -61,7 +64,11 @@ class CourseController extends Controller
 
         $completedIds = $user->completedLessons()->pluck('lessons.id')->toArray();
 
-        $course->load(['teacher', 'lessons']);
+        $course->load([
+            'teacher',
+            'lessons' => fn ($q) => $q->active()->orderBy('order_number', 'asc')->orderBy('id', 'asc'),
+        ]);
+
         foreach ($course->lessons as $lesson) {
             $lesson->is_completed = in_array($lesson->id, $completedIds);
         }
@@ -75,9 +82,12 @@ class CourseController extends Controller
 
         // Tutup celah IDOR: Pastikan modul merupakan bagian dari kelas yang diikuti mahasiswa
         abort_unless(
-            $user->enrolledCourses()->whereHas('lessons', fn($q) => $q->where('id', $lesson->id))->exists(),
+            $user->enrolledCourses()->whereHas('lessons', fn ($q) => $q->where('id', $lesson->id))->exists(),
             403
         );
+
+        // Tolak penandaan selesai jika materi sudah melewati batas waktu tayang
+        abort_if($lesson->isExpired(), 404, 'Materi ini sudah melewati batas waktu tayang.');
 
         $user->completedLessons()->syncWithoutDetaching([$lesson->id]);
 

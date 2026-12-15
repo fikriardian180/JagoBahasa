@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Models\Course;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class CourseController extends Controller
@@ -75,16 +74,7 @@ class CourseController extends Controller
 
         // Bersihkan file materi (lokal maupun Cloudflare R2) milik bab-bab di kelas ini sebelum menghapus kelas
         foreach ($course->lessons as $lesson) {
-            if ($lesson->media_url) {
-                if (str_starts_with($lesson->media_url, '/storage/')) {
-                    Storage::disk('public')->delete(str_replace('/storage/', '', $lesson->media_url));
-                } elseif (str_contains($lesson->media_url, '.r2.dev/')) {
-                    $r2Path = ltrim((string) parse_url($lesson->media_url, PHP_URL_PATH), '/');
-                    if ($r2Path !== '') {
-                        Storage::disk('r2')->delete($r2Path);
-                    }
-                }
-            }
+            $lesson->deleteWithMedia();
         }
 
         $course->delete();

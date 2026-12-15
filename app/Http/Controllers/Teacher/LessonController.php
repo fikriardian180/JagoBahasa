@@ -28,6 +28,9 @@ class LessonController extends Controller
             ],
             'media_url' => ['nullable', 'url:http,https', 'max:500'],
             'order_number' => ['nullable', 'integer', 'min:1', 'max:1000'],
+            'expires_at' => ['nullable', 'date', 'after:now'],
+        ], [
+            'expires_at.after' => 'Batas waktu tayang materi harus lebih dari waktu saat ini.',
         ]);
 
         $mediaPath = $validated['media_url'] ?? null;
@@ -74,6 +77,7 @@ class LessonController extends Controller
             'content' => $validated['content'],
             'media_url' => $mediaPath,
             'order_number' => $nextOrder,
+            'expires_at' => $validated['expires_at'] ?? null,
         ]);
 
         return back()->with('success', 'Bab materi baru berhasil ditambahkan ke kelas.');
@@ -83,18 +87,7 @@ class LessonController extends Controller
     {
         abort_if($course->teacher_id !== Auth::id() || $lesson->course_id !== $course->id, 403);
 
-        if ($lesson->media_url) {
-            if (str_starts_with($lesson->media_url, '/storage/')) {
-                Storage::disk('public')->delete(str_replace('/storage/', '', $lesson->media_url));
-            } elseif (str_contains($lesson->media_url, '.r2.dev/')) {
-                $r2Path = ltrim((string) parse_url($lesson->media_url, PHP_URL_PATH), '/');
-                if ($r2Path !== '') {
-                    Storage::disk('r2')->delete($r2Path);
-                }
-            }
-        }
-
-        $lesson->delete();
+        $lesson->deleteWithMedia();
 
         return back()->with('success', 'Bab materi berhasil dihapus.');
     }

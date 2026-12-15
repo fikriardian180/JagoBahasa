@@ -1,5 +1,7 @@
 <?php
 
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\Student\DashboardController;
@@ -19,13 +21,31 @@ Route::get('/', function () {
     return view('welcome');
 });
 
+// Endpoint Cron untuk Vercel / External Scheduler (Hapus materi kedaluwarsa & file R2)
+Route::get('/cron/purge-lessons', function (Request $request) {
+    $expectedSecret = (string) config('app.cron_secret');
+    $providedToken = (string) ($request->bearerToken() ?: $request->query('token'));
+
+    abort_unless(
+        $expectedSecret !== '' && hash_equals($expectedSecret, $providedToken),
+        403
+    );
+
+    Artisan::call('lessons:purge-expired');
+
+    return response()->json([
+        'status' => 'ok',
+        'message' => trim(Artisan::output()) ?: 'Tidak ada materi kedaluwarsa.',
+    ]);
+})->middleware('throttle:10,1');
+
 // Autentikasi (Login, Register, Logout)
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
-    Route::post('/login', [AuthController::class, 'login']);
+    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
     Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
-    Route::post('/register', [AuthController::class, 'register']);
-    Route::post('/login/select-role', [AuthController::class, 'selectRole'])->name('login.select-role');
+    Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:5,1');
+    Route::post('/login/select-role', [AuthController::class, 'selectRole'])->middleware('throttle:10,1')->name('login.select-role');
 });
 
 Route::get('/lang/{locale}', function (string $locale) {
@@ -65,7 +85,7 @@ Route::middleware(['auth', 'role:teacher'])->prefix('teacher')->name('teacher.')
     Route::post('/courses/{course}/lessons', [TeacherLessonController::class, 'store'])->name('courses.lessons.store');
     Route::delete('/courses/{course}/lessons/{lesson}', [TeacherLessonController::class, 'destroy'])->name('courses.lessons.destroy');
 
-    // Placeholder sementara sebelum Controller Tugas & Live Class Guru dibuat
+    // Tugas & Live Class Guru
     Route::get('/assignments', [TeacherAssignmentController::class, 'index'])->name('assignments.index');
     Route::get('/assignments/create', [TeacherAssignmentController::class, 'create'])->name('assignments.create');
     Route::post('/assignments', [TeacherAssignmentController::class, 'store'])->name('assignments.store');
