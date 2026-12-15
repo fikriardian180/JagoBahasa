@@ -4,8 +4,7 @@
   "routes": [
     {
       "src": "/(.*)",
-      "dest": "/public/maintenance.html",
-      "status": 503
+      "dest": "/maintenance.html"
     }
   ]
 }
